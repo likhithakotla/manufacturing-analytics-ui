@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
-import "./styles.css";
+import { BrowserRouter as Router, Routes, Route, Link } from "react-router-dom";
+import { useEffect, useState } from "react";
 import {
   fetchSummary,
   fetchEfficiency,
@@ -12,12 +12,12 @@ import SummaryCards from "./components/SummaryCards";
 import ProductionEfficiencyChart from "./components/ProductionEfficiencyChart";
 import MachinePerformanceTable from "./components/MachinePerformanceTable";
 import DailyProductionTrend from "./components/DailyProductionTrend";
+import "./styles.css";
 
 export default function App() {
   const [summary, setSummary] = useState<ProductSummary[]>([]);
   const [eff, setEff] = useState<MachineEfficiency[]>([]);
   const [timeline, setTimeline] = useState<TimelinePoint[]>([]);
-  const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -27,52 +27,82 @@ export default function App() {
         setEff(e);
         setTimeline(t);
       })
-      .catch((err) => setError(err?.message ?? "Failed to load data"))
       .finally(() => setLoading(false));
   }, []);
 
-  const cards = useMemo(() => {
-    const totalOrdersProcessed = summary.reduce((acc, r) => acc + r.total_orders, 0);
-    const totalUnitsCompleted = summary.reduce((acc, r) => acc + r.total_completed, 0);
-    const activeFamilies = summary.length;
-    const overallCompletionRate = totalOrdersProcessed
-      ? Number(((totalUnitsCompleted / totalOrdersProcessed) * 100).toFixed(2))
-      : 0;
-
-    return { totalOrdersProcessed, totalUnitsCompleted, activeFamilies, overallCompletionRate };
-  }, [summary]);
-
   if (loading) return <div className="container">Loading…</div>;
-  if (error) return <div className="container error">Error: {error}</div>;
 
   return (
-    <div className="container">
-      <h1>Manufacturing Production Dashboard</h1>
+    <Router>
+      <div className="container">
+        <h1>Manufacturing Analytics</h1>
 
-      <SummaryCards
-        totalOrdersProcessed={cards.totalOrdersProcessed}
-        overallCompletionRate={cards.overallCompletionRate}
-        activeFamilies={cards.activeFamilies}
-        totalUnitsCompleted={cards.totalUnitsCompleted}
-      />
+        {/* Navigation */}
+        <nav className="nav">
+          <Link to="/summary">Summary</Link>
+          <Link to="/efficiency">Machine Performance</Link>
+          <Link to="/timeline">Production Trend</Link>
+          <Link to="/production-efficiency">Production Efficiency</Link>
+        </nav>
 
-      <div className="grid">
-        <div className="card">
-          <h2>Production Efficiency (by Product Family)</h2>
-          <ProductionEfficiencyChart data={summary} />
-        </div>
+        <Routes>
+          {/* ✅ Summary Page */}
+          <Route
+            path="/summary"
+            element={
+              <div>
+                <h2>Summary Analytics</h2>
+                <SummaryCards
+                  totalOrdersProcessed={summary.reduce((a, r) => a + r.total_orders, 0)}
+                  overallCompletionRate={
+                    summary.reduce((a, r) => a + r.total_completed, 0) /
+                    summary.reduce((a, r) => a + r.total_orders, 0) *
+                    100
+                  }
+                  activeFamilies={summary.length}
+                  totalUnitsCompleted={summary.reduce((a, r) => a + r.total_completed, 0)}
+                />
+              </div>
+            }
+          />
 
-        <div className="card">
-          <h2>Daily Production Trend (Last 7 Days)</h2>
-          <DailyProductionTrend data={timeline} />
-        </div>
+          {/* ✅ Efficiency Page */}
+          <Route
+            path="/efficiency"
+            element={
+              <div>
+                <h2>Machine Performance</h2>
+                <MachinePerformanceTable data={eff} />
+              </div>
+            }
+          />
+
+          {/* ✅ Timeline Page */}
+          <Route
+            path="/timeline"
+            element={
+              <div>
+                <h2>Daily Production Trend (Last 7 Days)</h2>
+                <DailyProductionTrend data={timeline} />
+              </div>
+            }
+          />
+
+          {/* ✅ Production Efficiency Page (renamed + only chart) */}
+          <Route
+            path="/production-efficiency"
+            element={
+              <div>
+                <h2>Production Efficiency (by Product Family)</h2>
+                <ProductionEfficiencyChart data={summary} />
+              </div>
+            }
+          />
+
+          {/* Default route */}
+          <Route path="/" element={<div>Select a section above</div>} />
+        </Routes>
       </div>
-
-      <div className="card">
-        <h2>Machine Performance</h2>
-        <MachinePerformanceTable data={eff} />
-        <small>Sorted by efficiency (best = lowest avg time per unit).</small>
-      </div>
-    </div>
+    </Router>
   );
 }
